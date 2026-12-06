@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CareAI Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #F8F7F4; color: #1a1a1a; }
+        [x-cloak] { display: none !important; }
+        .premium-gradient { background: linear-gradient(135deg, #e8ede8 0%, #d8e0d8 100%); }
+        .card-glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.5); }
+    </style>
+</head>
+<body x-data="beautyApp()" class="pb-24">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
+        <div class="max-w-md mx-auto px-6 h-16 flex items-center justify-between">
+            <h1 class="text-xl font-bold tracking-tighter">Care<span class="text-emerald-700">AI</span></h1>
+            <div class="flex bg-gray-100 rounded-full p-1">
+                <button @click="mode = 'skincare'" :class="mode === 'skincare' ? 'bg-white shadow' : ''" class="px-3 py-1 rounded-full text-xs font-bold transition-all">HUID</button>
+                <button @click="mode = 'haircare'" :class="mode === 'haircare' ? 'bg-white shadow' : ''" class="px-3 py-1 rounded-full text-xs font-bold transition-all">HAAR</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-6 space-y-8">
+        
+        <!-- HOME TAB -->
+        <div x-show="activeTab === 'home'" class="space-y-8">
+            <!-- Dashboard Summary -->
+            <section class="card-glass p-6 rounded-3xl shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-sm font-bold uppercase tracking-widest text-gray-400">Jouw Focus Vandaag</h2>
+                    <span class="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-xs font-bold">96% Match</span>
+                </div>
+                <p class="text-lg font-medium" x-text="mode === 'skincare' ? 'Kalmeren & Hydrateren' : 'Versterken & Glans'"></p>
+            </section>
+
+            <!-- Routines -->
+            <section>
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold" x-text="timeOfDay === 'morning' ? 'Ochtendroutine' : 'Avondroutine'"></h2>
+                    <button @click="showAddStep = true" class="p-2 bg-black text-white rounded-full">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                
+                <div class="flex gap-2 mb-4 bg-gray-200 p-1 rounded-xl">
+                    <button @click="timeOfDay = 'morning'" :class="timeOfDay === 'morning' ? 'bg-white shadow' : ''" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all">OCHTEND</button>
+                    <button @click="timeOfDay = 'evening'" :class="timeOfDay === 'evening' ? 'bg-white shadow' : ''" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all">AVOND</button>
+                </div>
+
+                <div class="space-y-3">
+                    <template x-for="(step, index) in getCurrentRoutine()" :key="index">
+                        <div class="bg-white p-4 rounded-2xl flex items-center gap-4 shadow-sm border border-gray-100">
+                            <div class="w-12 h-12 rounded-xl bg-gray-50 flex items-center justify-center font-bold text-gray-400" x-text="index + 1"></div>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-sm" x-text="step.product"></h3>
+                                <p class="text-[10px] text-gray-500 uppercase tracking-wide" x-text="step.category"></p>
+                            </div>
+                            <button @click="removeStep(index)" class="text-gray-300 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </template>
+                </div>
+            </section>
+            
+            <!-- Quick Action AI -->
+            <section class="premium-gradient p-6 rounded-3xl text-emerald-900">
+                <h3 class="font-bold mb-2">AI Huid-scan</h3>
+                <p class="text-sm opacity-80 mb-4">Analyseer je huidconditie met onze geavanceerde scanner.</p>
+                <button @click="switchTab('profile')" class="w-full py-3 bg-white rounded-xl text-sm font-bold shadow-lg">Start Scan</button>
+            </section>
+        </div>
+
+        <!-- AI CHAT TAB -->
+        <div x-show="activeTab === 'ai'" x-cloak class="space-y-6">
+            <h2 class="text-xl font-bold">Stel je vraag</h2>
+            <div class="space-y-4 mb-20">
+                <template x-for="msg in chatHistory" :key="msg.id">
+                    <div :class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
+                        <div :class="msg.role === 'user' ? 'bg-black text-white' : 'bg-white text-gray-800 shadow-sm border border-gray-100'" class="max-w-[85%] p-4 rounded-2xl text-sm">
+                            <p x-text="msg.text"></p>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div class="flex gap-2">
+                <input x-model="userQuery" @keyup.enter="askAI()" placeholder="Stel een vraag..." class="flex-1 p-3 bg-white rounded-xl border border-gray-100 outline-none">
+                <button @click="askAI()" class="p-3 bg-black text-white rounded-xl"><i data-lucide="send" class="w-4 h-4"></i></button>
+            </div>
+        </div>
+
+        <!-- PROFILE / SCAN TAB -->
+        <div x-show="activeTab === 'profile'" x-cloak class="space-y-6">
+            <h2 class="text-xl font-bold">AI Scanner</h2>
+            <div class="aspect-square bg-gray-200 rounded-3xl flex items-center justify-center relative overflow-hidden">
+                <video x-ref="video" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline x-show="cameraActive"></video>
+                <div x-show="!cameraActive" class="text-center p-6">
+                    <i data-lucide="camera" class="w-10 h-10 mx-auto text-gray-400 mb-2"></i>
+                    <p class="text-sm text-gray-500">Druk op start om de camera te openen</p>
+                </div>
+            </div>
+            <button @click="startCamera()" class="w-full py-3 bg-black text-white rounded-xl font-bold">Start Camera</button>
+        </div>
+
+    </main>
+
+    <!-- Navigation -->
+    <nav class="fixed bottom-0 w-full bg-white border-t border-gray-100 z-50">
+        <div class="max-w-md mx-auto flex justify-around p-4">
+            <button @click="switchTab('home')" :class="activeTab === 'home' ? 'text-black font-bold' : 'text-gray-400'"><i data-lucide="home"></i></button>
+            <button @click="switchTab('ai')" :class="activeTab === 'ai' ? 'text-black font-bold' : 'text-gray-400'"><i data-lucide="message-square"></i></button>
+            <button @click="switchTab('profile')" :class="activeTab === 'profile' ? 'text-black font-bold' : 'text-gray-400'"><i data-lucide="camera"></i></button>
+        </div>
+    </nav>
+
+    <!-- Modal: Add Step -->
+    <div x-show="showAddStep" class="fixed inset-0 z-50 p-6 flex items-center justify-center bg-black/50 backdrop-blur-sm" x-cloak>
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6">
+            <h2 class="font-bold text-lg mb-4">Stap Toevoegen</h2>
+            <div class="space-y-3">
+                <input x-model="newStep.product" placeholder="Productnaam" class="w-full p-3 bg-gray-50 rounded-xl outline-none">
+                <input x-model="newStep.category" placeholder="Categorie" class="w-full p-3 bg-gray-50 rounded-xl outline-none">
+                <button @click="addStep()" class="w-full py-3 bg-black text-white rounded-xl font-bold">Toevoegen</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function beautyApp() {
+            return {
+                mode: 'skincare',
+                activeTab: 'home',
+                timeOfDay: 'morning',
+                showAddStep: false,
+                cameraActive: false,
+                userQuery: '',
+                chatHistory: [{ id: 1, role: 'assistant', text: 'Stel gerust een vraag!' }],
+                newStep: { product: '', category: '' },
+                routines: {
+                    skincare: { morning: [{ product: 'Cleanser', category: 'Reiniger' }, { product: 'Moisturizer', category: 'Crème' }], evening: [{ product: 'Serum', category: 'Treatment' }] },
+                    haircare: { morning: [{ product: 'Shampoo', category: 'Wassen' }], evening: [{ product: 'Masker', category: 'Verzorging' }] }
+                },
+                switchTab(tab) {
+                    this.activeTab = tab;
+                    this.$nextTick(() => { lucide.createIcons(); });
+                },
+                getCurrentRoutine() { return this.routines[this.mode][this.timeOfDay]; },
+                addStep() { 
+                    if(this.newStep.product) {
+                        this.routines[this.mode][this.timeOfDay].push({...this.newStep});
+                        this.showAddStep = false;
+                        this.newStep = { product: '', category: '' };
+                        this.$nextTick(() => { lucide.createIcons(); });
+                    }
+                },
+                removeStep(index) { 
+                    this.routines[this.mode][this.timeOfDay].splice(index, 1);
+                    this.$nextTick(() => { lucide.createIcons(); });
+                },
+                startCamera() {
+                    this.cameraActive = true;
+                    navigator.mediaDevices.getUserMedia({ video: true })
+                        .then(stream => { this.$refs.video.srcObject = stream; })
+                        .catch(() => { alert("Camera niet beschikbaar"); this.cameraActive = false; });
+                },
+                askAI() {
+                    if(!this.userQuery) return;
+                    this.chatHistory.push({ id: Date.now(), role: 'user', text: this.userQuery });
+                    this.userQuery = '';
+                    setTimeout(() => {
+                        this.chatHistory.push({ id: Date.now()+1, role: 'assistant', text: 'Dit is een advies op maat van jouw profiel.' });
+                        this.$nextTick(() => { lucide.createIcons(); });
+                    }, 1000);
+                },
+                init() { this.$nextTick(() => { lucide.createIcons(); }); }
+            }
+        }
+    </script>
+</body>
+</html>
