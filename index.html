@@ -13,6 +13,8 @@
         [x-cloak] { display: none !important; }
         .premium-gradient { background: linear-gradient(135deg, #e8ede8 0%, #d8e0d8 100%); }
         .card-glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.5); }
+        .scan-line { position: absolute; height: 2px; width: 100%; background: #059669; top: 0; left: 0; animation: scan 2s linear infinite; box-shadow: 0 0 15px #059669; }
+        @keyframes scan { 0% { top: 0; } 100% { top: 100%; } }
     </style>
 </head>
 <body x-data="beautyApp()" class="pb-24">
@@ -71,8 +73,8 @@
             
             <!-- Quick Action AI -->
             <section class="premium-gradient p-6 rounded-3xl text-emerald-900">
-                <h3 class="font-bold mb-2">AI Huid-scan</h3>
-                <p class="text-sm opacity-80 mb-4">Analyseer je huidconditie met onze geavanceerde scanner.</p>
+                <h3 class="font-bold mb-2">AI Scan</h3>
+                <p class="text-sm opacity-80 mb-4">Analyseer je conditie direct met de scanner.</p>
                 <button @click="switchTab('profile')" class="w-full py-3 bg-white rounded-xl text-sm font-bold shadow-lg">Start Scan</button>
             </section>
         </div>
@@ -98,14 +100,44 @@
         <!-- PROFILE / SCAN TAB -->
         <div x-show="activeTab === 'profile'" x-cloak class="space-y-6">
             <h2 class="text-xl font-bold">AI Scanner</h2>
-            <div class="aspect-square bg-gray-200 rounded-3xl flex items-center justify-center relative overflow-hidden">
+            <div class="aspect-square bg-black rounded-3xl flex items-center justify-center relative overflow-hidden">
                 <video x-ref="video" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline x-show="cameraActive"></video>
-                <div x-show="!cameraActive" class="text-center p-6">
+                <canvas x-ref="canvas" class="hidden"></canvas>
+                <img :src="capturedImage" x-show="capturedImage && !cameraActive" class="absolute inset-0 w-full h-full object-cover">
+                
+                <div x-show="!cameraActive && !capturedImage" class="text-center p-6">
                     <i data-lucide="camera" class="w-10 h-10 mx-auto text-gray-400 mb-2"></i>
-                    <p class="text-sm text-gray-500">Druk op start om de camera te openen</p>
+                    <p class="text-sm text-gray-500">Klaar voor analyse</p>
+                </div>
+
+                <div x-show="isAnalyzing" class="absolute inset-0 z-10 bg-black/20">
+                    <div class="scan-line"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <div class="bg-white/90 px-4 py-2 rounded-full text-xs font-bold shadow-xl">BEZIG MET ANALYSE...</div>
+                    </div>
                 </div>
             </div>
-            <button @click="startCamera()" class="w-full py-3 bg-black text-white rounded-xl font-bold">Start Camera</button>
+
+            <div x-show="analysisResult" class="p-5 bg-emerald-50 rounded-2xl border border-emerald-100">
+                <div class="flex items-center gap-2 mb-3 text-emerald-800">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <h3 class="font-bold text-sm">Resultaat</h3>
+                </div>
+                <p class="text-xs leading-relaxed text-emerald-900" x-text="analysisResult.summary"></p>
+                <div class="mt-4 pt-4 border-t border-emerald-200/50 flex justify-between items-center">
+                    <div>
+                        <p class="text-[10px] uppercase font-bold text-emerald-600">Aanbevolen Ingrediënt</p>
+                        <p class="text-xs font-bold" x-text="analysisResult.ingredient"></p>
+                    </div>
+                    <button @click="activeTab = 'home'" class="text-[10px] font-bold bg-emerald-700 text-white px-3 py-1.5 rounded-lg">VOEG TOE AAN ROUTINE</button>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button @click="startCamera()" x-show="!cameraActive" class="flex-1 py-4 bg-black text-white rounded-2xl font-bold shadow-lg">Open Camera</button>
+                <button @click="capturePhoto()" x-show="cameraActive" class="flex-1 py-4 bg-emerald-600 text-white rounded-2xl font-bold shadow-lg">Scan Nu</button>
+                <button @click="resetScan()" x-show="capturedImage && !cameraActive && !isAnalyzing" class="flex-1 py-4 bg-gray-100 text-gray-600 rounded-2xl font-bold">Opnieuw</button>
+            </div>
         </div>
 
     </main>
@@ -139,8 +171,11 @@
                 timeOfDay: 'morning',
                 showAddStep: false,
                 cameraActive: false,
+                capturedImage: null,
+                isAnalyzing: false,
+                analysisResult: null,
                 userQuery: '',
-                chatHistory: [{ id: 1, role: 'assistant', text: 'Stel gerust een vraag!' }],
+                chatHistory: [{ id: 1, role: 'assistant', text: 'Stel gerust een vraag over je scan!' }],
                 newStep: { product: '', category: '' },
                 routines: {
                     skincare: { morning: [{ product: 'Cleanser', category: 'Reiniger' }, { product: 'Moisturizer', category: 'Crème' }], evening: [{ product: 'Serum', category: 'Treatment' }] },
@@ -165,16 +200,58 @@
                 },
                 startCamera() {
                     this.cameraActive = true;
-                    navigator.mediaDevices.getUserMedia({ video: true })
+                    this.capturedImage = null;
+                    this.analysisResult = null;
+                    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
                         .then(stream => { this.$refs.video.srcObject = stream; })
                         .catch(() => { alert("Camera niet beschikbaar"); this.cameraActive = false; });
+                },
+                capturePhoto() {
+                    const video = this.$refs.video;
+                    const canvas = this.$refs.canvas;
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    canvas.getContext('2d').drawImage(video, 0, 0);
+                    this.capturedImage = canvas.toDataURL('image/png');
+                    
+                    // Stop camera
+                    video.srcObject.getTracks().forEach(track => track.stop());
+                    this.cameraActive = false;
+                    this.runAIAnalysis();
+                },
+                runAIAnalysis() {
+                    this.isAnalyzing = true;
+                    setTimeout(() => {
+                        this.isAnalyzing = false;
+                        if (this.mode === 'skincare') {
+                            const scenarios = [
+                                { summary: "Analyse voltooid: We zien lichte roodheid op de wangen en een verstoorde vochtbalans. Je T-zone vertoont lichte tekenen van hyperpigmentatie.", ingredient: "Niacinamide" },
+                                { summary: "Analyse voltooid: De scanner detecteert verstopte poriën op de neus en een droge huidbarrière rond de wenkbrauwen.", ingredient: "Salicylzuur (BHA)" },
+                                { summary: "Analyse voltooid: Je huid ziet er gezond uit, maar er is lichte UV-schade zichtbaar.", ingredient: "Vitamine C" }
+                            ];
+                            this.analysisResult = scenarios[Math.floor(Math.random() * scenarios.length)];
+                        } else {
+                            const scenarios = [
+                                { summary: "Analyse voltooid: Je hoofdhuid vertoont lichte schilfering. De haarpunten zijn poreus.", ingredient: "Arganolie" },
+                                { summary: "Analyse voltooid: De scanner detecteert een vette aanzet bij de wortels terwijl de lengtes droog zijn.", ingredient: "Keratine" }
+                            ];
+                            this.analysisResult = scenarios[Math.floor(Math.random() * scenarios.length)];
+                        }
+                        this.chatHistory.push({ id: Date.now(), role: 'assistant', text: `Scan resultaat: ${this.analysisResult.summary} Ik raad ${this.analysisResult.ingredient} aan.` });
+                        this.$nextTick(() => { lucide.createIcons(); });
+                    }, 2500);
+                },
+                resetScan() {
+                    this.capturedImage = null;
+                    this.analysisResult = null;
+                    this.startCamera();
                 },
                 askAI() {
                     if(!this.userQuery) return;
                     this.chatHistory.push({ id: Date.now(), role: 'user', text: this.userQuery });
                     this.userQuery = '';
                     setTimeout(() => {
-                        this.chatHistory.push({ id: Date.now()+1, role: 'assistant', text: 'Dit is een advies op maat van jouw profiel.' });
+                        this.chatHistory.push({ id: Date.now()+1, role: 'assistant', text: 'Dit is een advies op maat van jouw scan en profiel.' });
                         this.$nextTick(() => { lucide.createIcons(); });
                     }, 1000);
                 },
