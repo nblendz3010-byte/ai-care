@@ -13,8 +13,8 @@
         [x-cloak] { display: none !important; }
         .premium-gradient { background: linear-gradient(135deg, #e8ede8 0%, #d8e0d8 100%); }
         .card-glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.5); }
-        .scan-line { position: absolute; height: 2px; width: 100%; background: #059669; top: 0; left: 0; animation: scan 2s linear infinite; box-shadow: 0 0 15px #059669; }
-        @keyframes scan { 0% { top: 0; } 100% { top: 100%; } }
+        .scan-line { position: absolute; height: 3px; width: 100%; background: #10b981; top: 0; left: 0; animation: scan 2.5s ease-in-out infinite; box-shadow: 0 0 20px #10b981; z-index: 20; }
+        @keyframes scan { 0% { top: 0%; } 50% { top: 100%; } 100% { top: 0%; } }
     </style>
 </head>
 <body x-data="beautyApp()" class="pb-24">
@@ -34,7 +34,6 @@
         
         <!-- HOME TAB -->
         <div x-show="activeTab === 'home'" class="space-y-8">
-            <!-- Dashboard Summary -->
             <section class="card-glass p-6 rounded-3xl shadow-sm">
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-sm font-bold uppercase tracking-widest text-gray-400">Jouw Focus Vandaag</h2>
@@ -43,7 +42,6 @@
                 <p class="text-lg font-medium" x-text="mode === 'skincare' ? 'Kalmeren & Hydrateren' : 'Versterken & Glans'"></p>
             </section>
 
-            <!-- Routines -->
             <section>
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-xl font-bold" x-text="timeOfDay === 'morning' ? 'Ochtendroutine' : 'Avondroutine'"></h2>
@@ -71,7 +69,6 @@
                 </div>
             </section>
             
-            <!-- Quick Action AI -->
             <section class="premium-gradient p-6 rounded-3xl text-emerald-900">
                 <h3 class="font-bold mb-2">AI Scan</h3>
                 <p class="text-sm opacity-80 mb-4">Analyseer je conditie direct met de scanner.</p>
@@ -82,7 +79,7 @@
         <!-- AI CHAT TAB -->
         <div x-show="activeTab === 'ai'" x-cloak class="space-y-6">
             <h2 class="text-xl font-bold">Stel je vraag</h2>
-            <div class="space-y-4 mb-20">
+            <div class="space-y-4 mb-20 overflow-y-auto max-h-[60vh]">
                 <template x-for="msg in chatHistory" :key="msg.id">
                     <div :class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
                         <div :class="msg.role === 'user' ? 'bg-black text-white' : 'bg-white text-gray-800 shadow-sm border border-gray-100'" class="max-w-[85%] p-4 rounded-2xl text-sm">
@@ -91,52 +88,86 @@
                     </div>
                 </template>
             </div>
-            <div class="flex gap-2">
-                <input x-model="userQuery" @keyup.enter="askAI()" placeholder="Stel een vraag..." class="flex-1 p-3 bg-white rounded-xl border border-gray-100 outline-none">
-                <button @click="askAI()" class="p-3 bg-black text-white rounded-xl"><i data-lucide="send" class="w-4 h-4"></i></button>
+            <div class="fixed bottom-24 left-0 right-0 px-6 max-w-md mx-auto">
+                <div class="flex gap-2 bg-white p-2 rounded-2xl shadow-xl border border-gray-100">
+                    <input x-model="userQuery" @keyup.enter="askAI()" placeholder="Stel een vraag..." class="flex-1 p-2 outline-none text-sm">
+                    <button @click="askAI()" class="p-3 bg-black text-white rounded-xl"><i data-lucide="send" class="w-4 h-4"></i></button>
+                </div>
             </div>
         </div>
 
         <!-- PROFILE / SCAN TAB -->
         <div x-show="activeTab === 'profile'" x-cloak class="space-y-6">
             <h2 class="text-xl font-bold">AI Scanner</h2>
-            <div class="aspect-square bg-black rounded-3xl flex items-center justify-center relative overflow-hidden">
+            
+            <div class="aspect-square bg-black rounded-3xl flex items-center justify-center relative overflow-hidden shadow-2xl">
+                <!-- Live Video -->
                 <video x-ref="video" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline x-show="cameraActive"></video>
+                
+                <!-- Verborgen Canvas voor foto-afname -->
                 <canvas x-ref="canvas" class="hidden"></canvas>
+                
+                <!-- Gemaakte Foto -->
                 <img :src="capturedImage" x-show="capturedImage && !cameraActive" class="absolute inset-0 w-full h-full object-cover">
                 
+                <!-- Placeholder -->
                 <div x-show="!cameraActive && !capturedImage" class="text-center p-6">
-                    <i data-lucide="camera" class="w-10 h-10 mx-auto text-gray-400 mb-2"></i>
-                    <p class="text-sm text-gray-500">Klaar voor analyse</p>
+                    <div class="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="camera" class="w-10 h-10 text-gray-600"></i>
+                    </div>
+                    <p class="text-sm text-gray-500 font-medium">Klaar voor analyse</p>
                 </div>
 
-                <div x-show="isAnalyzing" class="absolute inset-0 z-10 bg-black/20">
+                <!-- Analyse Overlay (De bewegende lijn) -->
+                <div x-show="isAnalyzing" class="absolute inset-0 z-30 pointer-events-none">
                     <div class="scan-line"></div>
+                    <div class="absolute inset-0 bg-emerald-900/20 backdrop-blur-[1px]"></div>
                     <div class="absolute inset-0 flex items-center justify-center">
-                        <div class="bg-white/90 px-4 py-2 rounded-full text-xs font-bold shadow-xl">BEZIG MET ANALYSE...</div>
+                        <div class="bg-white/90 px-6 py-3 rounded-full text-xs font-black tracking-widest shadow-2xl animate-pulse text-emerald-800">
+                            AI IS ANALYSEREN...
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div x-show="analysisResult" class="p-5 bg-emerald-50 rounded-2xl border border-emerald-100">
-                <div class="flex items-center gap-2 mb-3 text-emerald-800">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <h3 class="font-bold text-sm">Resultaat</h3>
-                </div>
-                <p class="text-xs leading-relaxed text-emerald-900" x-text="analysisResult.summary"></p>
-                <div class="mt-4 pt-4 border-t border-emerald-200/50 flex justify-between items-center">
+            <!-- Resultaat Kaart -->
+            <div x-show="analysisResult && !isAnalyzing" x-transition class="p-6 bg-emerald-50 rounded-3xl border border-emerald-100 shadow-sm">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
                     <div>
-                        <p class="text-[10px] uppercase font-bold text-emerald-600">Aanbevolen Ingrediënt</p>
-                        <p class="text-xs font-bold" x-text="analysisResult.ingredient"></p>
+                        <h3 class="font-bold text-emerald-900">Analyse Resultaat</h3>
+                        <p class="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">AI Gedetecteerd</p>
                     </div>
-                    <button @click="activeTab = 'home'" class="text-[10px] font-bold bg-emerald-700 text-white px-3 py-1.5 rounded-lg">VOEG TOE AAN ROUTINE</button>
+                </div>
+                
+                <p class="text-sm leading-relaxed text-emerald-800 mb-6 font-medium" x-text="analysisResult.summary"></p>
+                
+                <div class="flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm">
+                    <div>
+                        <p class="text-[10px] uppercase font-black text-gray-400 mb-1">Aanbeveling</p>
+                        <p class="text-sm font-bold text-emerald-700" x-text="analysisResult.ingredient"></p>
+                    </div>
+                    <button @click="addRecommendationToRoutine()" class="p-3 bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-200">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
                 </div>
             </div>
 
-            <div class="flex gap-3">
-                <button @click="startCamera()" x-show="!cameraActive" class="flex-1 py-4 bg-black text-white rounded-2xl font-bold shadow-lg">Open Camera</button>
-                <button @click="capturePhoto()" x-show="cameraActive" class="flex-1 py-4 bg-emerald-600 text-white rounded-2xl font-bold shadow-lg">Scan Nu</button>
-                <button @click="resetScan()" x-show="capturedImage && !cameraActive && !isAnalyzing" class="flex-1 py-4 bg-gray-100 text-gray-600 rounded-2xl font-bold">Opnieuw</button>
+            <!-- Bedieningsknoppen -->
+            <div class="flex flex-col gap-3">
+                <button @click="startCamera()" x-show="!cameraActive && !isAnalyzing" class="w-full py-4 bg-black text-white rounded-2xl font-bold shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-3">
+                    <i data-lucide="camera" class="w-5 h-5"></i> Open Scanner
+                </button>
+                
+                <button @click="capturePhoto()" x-show="cameraActive" class="w-full py-4 bg-emerald-600 text-white rounded-2xl font-bold shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-3">
+                    <i data-lucide="aperture" class="w-5 h-5"></i> Maak Analyse Foto
+                </button>
+                
+                <button @click="resetScan()" x-show="capturedImage && !cameraActive && !isAnalyzing" class="w-full py-4 bg-gray-100 text-gray-600 rounded-2xl font-bold border border-gray-200">
+                    Nieuwe Scan
+                </button>
             </div>
         </div>
 
@@ -145,20 +176,21 @@
     <!-- Navigation -->
     <nav class="fixed bottom-0 w-full bg-white border-t border-gray-100 z-50">
         <div class="max-w-md mx-auto flex justify-around p-4">
-            <button @click="switchTab('home')" :class="activeTab === 'home' ? 'text-black font-bold' : 'text-gray-400'"><i data-lucide="home"></i></button>
-            <button @click="switchTab('ai')" :class="activeTab === 'ai' ? 'text-black font-bold' : 'text-gray-400'"><i data-lucide="message-square"></i></button>
-            <button @click="switchTab('profile')" :class="activeTab === 'profile' ? 'text-black font-bold' : 'text-gray-400'"><i data-lucide="camera"></i></button>
+            <button @click="switchTab('home')" :class="activeTab === 'home' ? 'text-black font-bold scale-110' : 'text-gray-400'" class="transition-all"><i data-lucide="home"></i></button>
+            <button @click="switchTab('ai')" :class="activeTab === 'ai' ? 'text-black font-bold scale-110' : 'text-gray-400'" class="transition-all"><i data-lucide="message-square"></i></button>
+            <button @click="switchTab('profile')" :class="activeTab === 'profile' ? 'text-black font-bold scale-110' : 'text-gray-400'" class="transition-all"><i data-lucide="camera"></i></button>
         </div>
     </nav>
 
     <!-- Modal: Add Step -->
-    <div x-show="showAddStep" class="fixed inset-0 z-50 p-6 flex items-center justify-center bg-black/50 backdrop-blur-sm" x-cloak>
-        <div class="bg-white rounded-3xl w-full max-w-sm p-6">
+    <div x-show="showAddStep" class="fixed inset-0 z-[60] p-6 flex items-center justify-center bg-black/50 backdrop-blur-sm" x-cloak>
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl">
             <h2 class="font-bold text-lg mb-4">Stap Toevoegen</h2>
-            <div class="space-y-3">
-                <input x-model="newStep.product" placeholder="Productnaam" class="w-full p-3 bg-gray-50 rounded-xl outline-none">
-                <input x-model="newStep.category" placeholder="Categorie" class="w-full p-3 bg-gray-50 rounded-xl outline-none">
-                <button @click="addStep()" class="w-full py-3 bg-black text-white rounded-xl font-bold">Toevoegen</button>
+            <div class="space-y-4">
+                <input x-model="newStep.product" placeholder="Productnaam" class="w-full p-4 bg-gray-50 rounded-2xl border-none outline-none text-sm">
+                <input x-model="newStep.category" placeholder="Categorie (bijv. Serum)" class="w-full p-4 bg-gray-50 rounded-2xl border-none outline-none text-sm">
+                <button @click="addStep()" class="w-full py-4 bg-black text-white rounded-2xl font-bold shadow-lg">Toevoegen</button>
+                <button @click="showAddStep = false" class="w-full text-sm text-gray-400 font-bold py-2">Annuleren</button>
             </div>
         </div>
     </div>
@@ -175,15 +207,18 @@
                 isAnalyzing: false,
                 analysisResult: null,
                 userQuery: '',
-                chatHistory: [{ id: 1, role: 'assistant', text: 'Stel gerust een vraag over je scan!' }],
+                chatHistory: [{ id: 1, role: 'assistant', text: 'Hoi! Ik help je graag met je huid- of haaranalyse. Begin met een scan!' }],
                 newStep: { product: '', category: '' },
                 routines: {
-                    skincare: { morning: [{ product: 'Cleanser', category: 'Reiniger' }, { product: 'Moisturizer', category: 'Crème' }], evening: [{ product: 'Serum', category: 'Treatment' }] },
-                    haircare: { morning: [{ product: 'Shampoo', category: 'Wassen' }], evening: [{ product: 'Masker', category: 'Verzorging' }] }
+                    skincare: { morning: [{ product: 'CeraVe Cleanser', category: 'Reiniger' }, { product: 'La Roche-Posay SPF 50', category: 'Bescherming' }], evening: [{ product: 'Retinol Serum', category: 'Treatment' }] },
+                    haircare: { morning: [{ product: 'Milde Shampoo', category: 'Reiniging' }], evening: [{ product: 'Olaplex No. 7', category: 'Herstel' }] }
                 },
                 switchTab(tab) {
                     this.activeTab = tab;
                     this.$nextTick(() => { lucide.createIcons(); });
+                    if (tab !== 'profile' && this.cameraActive) {
+                        this.stopCamera();
+                    }
                 },
                 getCurrentRoutine() { return this.routines[this.mode][this.timeOfDay]; },
                 addStep() { 
@@ -199,47 +234,98 @@
                     this.$nextTick(() => { lucide.createIcons(); });
                 },
                 startCamera() {
-                    this.cameraActive = true;
                     this.capturedImage = null;
                     this.analysisResult = null;
-                    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
-                        .then(stream => { this.$refs.video.srcObject = stream; })
-                        .catch(() => { alert("Camera niet beschikbaar"); this.cameraActive = false; });
+                    this.cameraActive = true;
+                    
+                    const constraints = {
+                        video: { facingMode: 'user' }
+                    };
+
+                    navigator.mediaDevices.getUserMedia(constraints)
+                        .then(stream => {
+                            this.$refs.video.srcObject = stream;
+                            this.$refs.video.onloadedmetadata = () => {
+                                this.$refs.video.play();
+                            };
+                        })
+                        .catch(err => {
+                            console.error("Camera fout:", err);
+                            alert("Kan de camera niet starten. Controleer je rechten.");
+                            this.cameraActive = false;
+                        });
+                },
+                stopCamera() {
+                    if (this.$refs.video && this.$refs.video.srcObject) {
+                        const tracks = this.$refs.video.srcObject.getTracks();
+                        tracks.forEach(track => track.stop());
+                        this.$refs.video.srcObject = null;
+                    }
+                    this.cameraActive = false;
                 },
                 capturePhoto() {
                     const video = this.$refs.video;
                     const canvas = this.$refs.canvas;
+                    
+                    // Zet de canvas grootte gelijk aan de video input
                     canvas.width = video.videoWidth;
                     canvas.height = video.videoHeight;
-                    canvas.getContext('2d').drawImage(video, 0, 0);
+                    
+                    // Teken het huidige frame op de canvas
+                    const context = canvas.getContext('2d');
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    
+                    // Sla op als Base64 image
                     this.capturedImage = canvas.toDataURL('image/png');
                     
-                    // Stop camera
-                    video.srcObject.getTracks().forEach(track => track.stop());
-                    this.cameraActive = false;
+                    // Stop de camera stream
+                    this.stopCamera();
+                    
+                    // Start de AI analyse
                     this.runAIAnalysis();
                 },
                 runAIAnalysis() {
                     this.isAnalyzing = true;
+                    
+                    // Simuleer verwerkingstijd
                     setTimeout(() => {
                         this.isAnalyzing = false;
+                        
                         if (this.mode === 'skincare') {
-                            const scenarios = [
-                                { summary: "Analyse voltooid: We zien lichte roodheid op de wangen en een verstoorde vochtbalans. Je T-zone vertoont lichte tekenen van hyperpigmentatie.", ingredient: "Niacinamide" },
-                                { summary: "Analyse voltooid: De scanner detecteert verstopte poriën op de neus en een droge huidbarrière rond de wenkbrauwen.", ingredient: "Salicylzuur (BHA)" },
-                                { summary: "Analyse voltooid: Je huid ziet er gezond uit, maar er is lichte UV-schade zichtbaar.", ingredient: "Vitamine C" }
+                            const results = [
+                                { summary: "De scanner ziet lichte dehydratatie rond de ogen en wat verstopte poriën op de neus. Je huidbarrière lijkt verder gezond.", ingredient: "Hyaluronzuur & BHA" },
+                                { summary: "We detecteren lichte roodheid (gevoeligheid) op de wangen. Vermijd agressieve scrubs.", ingredient: "Niacinamide & Kalmerende Serum" },
+                                { summary: "Analyse voltooid: Enkele actieve onzuiverheden gedetecteerd. Focus op milde reiniging.", ingredient: "Zink & Salicylzuur" }
                             ];
-                            this.analysisResult = scenarios[Math.floor(Math.random() * scenarios.length)];
+                            this.analysisResult = results[Math.floor(Math.random() * results.length)];
                         } else {
-                            const scenarios = [
-                                { summary: "Analyse voltooid: Je hoofdhuid vertoont lichte schilfering. De haarpunten zijn poreus.", ingredient: "Arganolie" },
-                                { summary: "Analyse voltooid: De scanner detecteert een vette aanzet bij de wortels terwijl de lengtes droog zijn.", ingredient: "Keratine" }
+                            const results = [
+                                { summary: "Je hoofdhuid lijkt wat droog. De haarpunten vertonen tekenen van gespletenheid.", ingredient: "Argan Olie Masker" },
+                                { summary: "De scanner ziet een vette aanzet. Gebruik een clarifying shampoo.", ingredient: "Rozemarijn Extract" }
                             ];
-                            this.analysisResult = scenarios[Math.floor(Math.random() * scenarios.length)];
+                            this.analysisResult = results[Math.floor(Math.random() * results.length)];
                         }
-                        this.chatHistory.push({ id: Date.now(), role: 'assistant', text: `Scan resultaat: ${this.analysisResult.summary} Ik raad ${this.analysisResult.ingredient} aan.` });
+                        
+                        // Automatisch bericht in chat
+                        this.chatHistory.push({
+                            id: Date.now(),
+                            role: 'assistant',
+                            text: `Ik heb je scan bekeken! ${this.analysisResult.summary} Ik raad je aan om ${this.analysisResult.ingredient} te gebruiken.`
+                        });
+                        
                         this.$nextTick(() => { lucide.createIcons(); });
-                    }, 2500);
+                    }, 3000);
+                },
+                addRecommendationToRoutine() {
+                    if (this.analysisResult) {
+                        this.routines[this.mode][this.timeOfDay].push({
+                            product: this.analysisResult.ingredient,
+                            category: 'AI Advies'
+                        });
+                        this.activeTab = 'home';
+                        alert("Product toegevoegd aan je routine!");
+                        this.$nextTick(() => { lucide.createIcons(); });
+                    }
                 },
                 resetScan() {
                     this.capturedImage = null;
@@ -249,13 +335,21 @@
                 askAI() {
                     if(!this.userQuery) return;
                     this.chatHistory.push({ id: Date.now(), role: 'user', text: this.userQuery });
+                    const q = this.userQuery;
                     this.userQuery = '';
+                    
                     setTimeout(() => {
-                        this.chatHistory.push({ id: Date.now()+1, role: 'assistant', text: 'Dit is een advies op maat van jouw scan en profiel.' });
+                        this.chatHistory.push({ 
+                            id: Date.now()+1, 
+                            role: 'assistant', 
+                            text: `Goede vraag! Op basis van je ${this.mode === 'skincare' ? 'huid' : 'haar'}scan is dat een prima keuze.` 
+                        });
                         this.$nextTick(() => { lucide.createIcons(); });
                     }, 1000);
                 },
-                init() { this.$nextTick(() => { lucide.createIcons(); }); }
+                init() { 
+                    this.$nextTick(() => { lucide.createIcons(); }); 
+                }
             }
         }
     </script>
